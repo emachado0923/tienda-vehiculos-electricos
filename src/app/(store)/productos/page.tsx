@@ -28,11 +28,11 @@ export default async function CatalogPage({ searchParams }: PageProps) {
   ]);
 
   return (
-    <div className=”mx-auto max-w-7xl px-4 py-10”>
-      <header className=”mb-8 flex flex-wrap items-end justify-between gap-4”>
+    <div className="mx-auto max-w-7xl px-4 py-10">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className=”text-3xl font-bold tracking-tight”>
-            {filters.q ? `Resultados para “${filters.q}”` : “Cat\u00e1logo”}
+          <h1 className="text-3xl font-bold tracking-tight">
+            {filters.q ? `Resultados para “${filters.q}”` : "Catálogo"}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             {total} {total === 1 ? "producto" : "productos"}
