@@ -63,28 +63,28 @@ export default function InstalacionSolarPage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-night-900 to-night-800 py-20 text-white">
-        {/* Imagen de fondo */}
+      <section className="relative overflow-hidden py-32 text-white">
+        {/* Imagen de fondo a pantalla completa */}
         <div className="absolute inset-0">
           <Image
-            src="/products/panel-solar-monocristalino-550w.jpg"
-            alt="Paneles solares instalados"
+            src="/images/solar-installation-hero.jpg"
+            alt="Técnico instalando paneles solares en casa residencial"
             fill
-            className="object-cover opacity-20 mix-blend-luminosity"
+            className="object-cover object-top"
             priority
           />
-          <div className="absolute inset-0 bg-gradient-to-br from-night-900/80 to-night-800/90" />
+          <div className="absolute inset-0 bg-gradient-to-r from-night-900/85 via-night-900/60 to-transparent" />
         </div>
-        {/* Contenido */}
-        <div className="relative mx-auto max-w-5xl px-4 lg:grid lg:grid-cols-2 lg:items-center lg:gap-12">
-          <div>
-            <span className="mb-4 inline-block rounded-full bg-white/20 px-4 py-1 text-sm font-semibold">
+        {/* Contenido alineado a la izquierda */}
+        <div className="relative mx-auto max-w-5xl px-4">
+          <div className="max-w-xl">
+            <span className="mb-4 inline-block rounded-full bg-white/20 px-4 py-1 text-sm font-semibold backdrop-blur-sm">
               Energía renovable
             </span>
             <h1 className="text-4xl font-bold leading-tight sm:text-5xl">
               Instalación de<br /> Sistemas Solares
             </h1>
-            <p className="mt-4 max-w-xl text-lg text-white/90">
+            <p className="mt-4 text-lg text-white/90">
               Deja de pagar facturas de energía excesivas. Instalamos tu sistema fotovoltaico
               con paneles de alta eficiencia, inversores híbridos y baterías LiFePO4.
             </p>
@@ -95,17 +95,6 @@ export default function InstalacionSolarPage() {
               <Link href="/productos?kind=RENEWABLE_ENERGY" className="rounded-lg border border-white/40 px-6 py-3 font-semibold text-white hover:bg-white/10 transition">
                 Ver productos solares
               </Link>
-            </div>
-          </div>
-          {/* Imagen destacada a la derecha */}
-          <div className="mt-10 hidden lg:block">
-            <div className="relative mx-auto h-80 w-80 overflow-hidden rounded-2xl shadow-2xl ring-4 ring-white/20">
-              <Image
-                src="/products/panel-solar-bifacial-600w.jpg"
-                alt="Panel solar bifacial 600W"
-                fill
-                className="object-cover"
-              />
             </div>
           </div>
         </div>
