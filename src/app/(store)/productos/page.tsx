@@ -27,17 +27,12 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     getCategories(),
   ]);
 
-  let pageTitle = “Catálogo”;
-  if (filters.q) pageTitle = `Resultados para “${filters.q}”`;
-  else if (filters.kind === “RENEWABLE_ENERGY”) pageTitle = “Energía Solar”;
-  else if (filters.kind === “EV_ACCESSORY”) pageTitle = “Accesorios para Vehículos Eléctricos”;
-
   return (
     <div className=”mx-auto max-w-7xl px-4 py-10”>
       <header className=”mb-8 flex flex-wrap items-end justify-between gap-4”>
         <div>
           <h1 className=”text-3xl font-bold tracking-tight”>
-            {pageTitle}
+            {filters.q ? `Resultados para “${filters.q}”` : “Cat\u00e1logo”}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             {total} {total === 1 ? "producto" : "productos"}
