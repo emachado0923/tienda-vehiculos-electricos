@@ -11,7 +11,6 @@ import { requireAdmin, requireUser } from "@/lib/auth-guards";
 import { getSiteConfig } from "@/lib/queries/site-config";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
 import { processMockPayment } from "@/lib/payments/mock-gateway";
-import { buildCheckoutUrl, isWompiEnabled } from "@/lib/payments/wompi";
 
 type PlaceOrderResult =
   | { ok: true; orderId: string; orderNumber: number; redirectUrl?: string }
@@ -97,21 +96,7 @@ export async function placeOrderAction(input: CheckoutInput): Promise<PlaceOrder
     return { ok: false, message: "No se pudo crear el pedido. Intenta de nuevo." };
   }
 
-  // Pasarela real: el cliente paga en Wompi y el webhook marca el pedido como pagado
-  if (isWompiEnabled()) {
-    const appUrl = process.env.APP_URL ?? "http://localhost:3000";
-    const redirectUrl = buildCheckoutUrl({
-      reference: order.id,
-      amount: Number(order.total),
-      redirectUrl: `${appUrl}/checkout/exito?pedido=${order.number}`,
-      email: user.email ?? "",
-      fullName: address.fullName,
-    });
-    revalidatePath("/admin/pedidos");
-    return { ok: true, orderId: order.id, orderNumber: order.number, redirectUrl };
-  }
-
-  // Pago simulado (modo demostración, sin llaves de Wompi)
+  // Pago simulado (modo demostración — integración con Mercado Pago próximamente)
   const payment = await processMockPayment({
     amount: Number(order.total),
     method: paymentMethod,

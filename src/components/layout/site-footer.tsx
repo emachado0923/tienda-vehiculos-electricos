@@ -36,6 +36,7 @@ export function SiteFooter({ config }: { config: SiteConfig }) {
             <li><Link href="/productos?kind=EV_ACCESSORY" className="hover:text-white">Accesorios EV</Link></li>
             <li><Link href="/productos?kind=RENEWABLE_ENERGY" className="hover:text-white">Energía solar</Link></li>
             <li><Link href="/cuenta" className="hover:text-white">Mi cuenta</Link></li>
+            <li><Link href="/politicas-reembolso" className="hover:text-white">Política de reembolsos</Link></li>
           </ul>
         </div>
         <div>

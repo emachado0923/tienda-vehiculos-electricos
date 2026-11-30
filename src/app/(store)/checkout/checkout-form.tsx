@@ -13,15 +13,13 @@ type SavedAddress = Omit<Address, "createdAt" | "userId">;
 type Props = {
   savedAddresses: SavedAddress[];
   shipping: { flatFee: number; freeThreshold: number | null };
-  /** "wompi" = pago real en checkout alojado; "mock" = demostración */
-  gateway: "wompi" | "mock";
 };
 
 const EMPTY_ADDRESS = {
   fullName: "", phone: "", line1: "", line2: "", city: "", state: "", postalCode: "", country: "CO",
 };
 
-export function CheckoutForm({ savedAddresses, shipping, gateway }: Props) {
+export function CheckoutForm({ savedAddresses, shipping }: Props) {
   const router = useRouter();
   const { items, subtotal, clear, ready } = useCart();
   const [isPending, startTransition] = useTransition();
@@ -33,7 +31,6 @@ export function CheckoutForm({ savedAddresses, shipping, gateway }: Props) {
   const [saveAddress, setSaveAddress] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CARD");
 
-  // Estimación en cliente; el servidor recalcula el total definitivo
   const shippingFee =
     shipping.freeThreshold !== null && subtotal >= shipping.freeThreshold ? 0 : shipping.flatFee;
 
@@ -66,10 +63,6 @@ export function CheckoutForm({ savedAddresses, shipping, gateway }: Props) {
         return;
       }
       clear();
-      if (result.redirectUrl) {
-        window.location.assign(result.redirectUrl); // checkout de Wompi
-        return;
-      }
       router.push(`/checkout/exito?pedido=${result.orderNumber}`);
     });
   }
@@ -127,20 +120,13 @@ export function CheckoutForm({ savedAddresses, shipping, gateway }: Props) {
           )}
         </section>
 
-        {/* 2. Pago (simulado) */}
+        {/* 2. Método de pago */}
         <section className="card p-6">
           <h2 className="mb-1 text-lg font-semibold">2. Método de pago</h2>
-          {gateway === "wompi" ? (
-            <p className="text-sm text-slate-600">
-              Al continuar te llevaremos al pago seguro de Wompi, donde podrás pagar con tarjeta de
-              crédito/débito, PSE o Nequi. No almacenamos datos de tu tarjeta.
-            </p>
-          ) : (
-            <p className="mb-4 text-xs text-amber-700">
-              Modo demostración: no se realiza ningún cobro real.
-            </p>
-          )}
-          <div className={gateway === "wompi" ? "hidden" : "grid gap-3 sm:grid-cols-2"}>
+          <p className="mb-4 text-xs text-amber-700">
+            Estamos integrando nuestra pasarela de pagos. Por ahora puedes realizar tu pedido y coordinar el pago con nuestro equipo.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
             {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
               <label key={m} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3 has-checked:border-brand-500 has-checked:bg-brand-50">
                 <input type="radio" name="payment" checked={paymentMethod === m} onChange={() => setPaymentMethod(m)} className="accent-brand-600" />
@@ -148,19 +134,6 @@ export function CheckoutForm({ savedAddresses, shipping, gateway }: Props) {
               </label>
             ))}
           </div>
-          {gateway === "mock" && paymentMethod === "CARD" && (
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <input className="input sm:col-span-3" placeholder="4242 4242 4242 4242" inputMode="numeric" aria-label="Número de tarjeta (demo)" />
-              <input className="input" placeholder="MM/AA" aria-label="Vencimiento (demo)" />
-              <input className="input" placeholder="CVC" aria-label="CVC (demo)" />
-            </div>
-          )}
-          {gateway === "mock" && paymentMethod === "PSE" && (
-            <select className="input mt-4" aria-label="Banco (demo)" defaultValue="">
-              <option value="" disabled>Selecciona tu banco</option>
-              <option>Bancolombia</option><option>Banco de Bogotá</option><option>Davivienda</option><option>BBVA</option><option>Nequi</option>
-            </select>
-          )}
         </section>
       </div>
 
@@ -182,7 +155,7 @@ export function CheckoutForm({ savedAddresses, shipping, gateway }: Props) {
         </div>
         {error && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
         <button type="submit" disabled={isPending || !ready} className="btn-primary w-full">
-          {isPending ? "Procesando…" : gateway === "wompi" ? "Continuar al pago" : "Pagar ahora"}
+          {isPending ? "Procesando…" : "Confirmar pedido"}
         </button>
       </aside>
     </form>

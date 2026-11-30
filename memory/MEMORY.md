@@ -1,0 +1,1 @@
+- [Estado del despliegue en DigitalOcean](project_deploy_status.md) — Pendientes post-deploy: seed, contraseña admin, APP_URL, docker-compose.yml del repo y runner
