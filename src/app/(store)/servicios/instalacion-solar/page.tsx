@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { QuoteForm } from "@/components/services/quote-form";
 
@@ -62,25 +63,50 @@ export default function InstalacionSolarPage() {
   return (
     <>
       {/* Hero */}
-      <section className="bg-gradient-to-br from-night-900 to-night-800 py-20 text-white">
-        <div className="mx-auto max-w-5xl px-4 text-center">
-          <span className="mb-4 inline-block rounded-full bg-white/20 px-4 py-1 text-sm font-semibold">
-            Energía renovable
-          </span>
-          <h1 className="text-4xl font-bold leading-tight sm:text-5xl">
-            Instalación de Sistemas<br className="hidden sm:block" /> de Energía Solar
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-lg text-white/90">
-            Deja de pagar facturas de energía excesivas. Instalamos tu sistema fotovoltaico
-            con paneles de alta eficiencia, inversores híbridos y baterías LiFePO4.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href="#cotizar" className="rounded-lg bg-brand-500 px-6 py-3 font-semibold text-white shadow hover:bg-brand-600 transition">
-              Solicitar cotización gratis
-            </a>
-            <Link href="/productos?kind=RENEWABLE_ENERGY" className="rounded-lg border border-white/40 px-6 py-3 font-semibold text-white hover:bg-white/10 transition">
-              Ver productos solares
-            </Link>
+      <section className="relative overflow-hidden bg-gradient-to-br from-night-900 to-night-800 py-20 text-white">
+        {/* Imagen de fondo */}
+        <div className="absolute inset-0">
+          <Image
+            src="/products/panel-solar-monocristalino-550w.jpg"
+            alt="Paneles solares instalados"
+            fill
+            className="object-cover opacity-20 mix-blend-luminosity"
+            priority
+          />
+          <div className="absolute inset-0 bg-gradient-to-br from-night-900/80 to-night-800/90" />
+        </div>
+        {/* Contenido */}
+        <div className="relative mx-auto max-w-5xl px-4 lg:grid lg:grid-cols-2 lg:items-center lg:gap-12">
+          <div>
+            <span className="mb-4 inline-block rounded-full bg-white/20 px-4 py-1 text-sm font-semibold">
+              Energía renovable
+            </span>
+            <h1 className="text-4xl font-bold leading-tight sm:text-5xl">
+              Instalación de<br /> Sistemas Solares
+            </h1>
+            <p className="mt-4 max-w-xl text-lg text-white/90">
+              Deja de pagar facturas de energía excesivas. Instalamos tu sistema fotovoltaico
+              con paneles de alta eficiencia, inversores híbridos y baterías LiFePO4.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a href="#cotizar" className="rounded-lg bg-brand-500 px-6 py-3 font-semibold text-white shadow hover:bg-brand-600 transition">
+                Solicitar cotización gratis
+              </a>
+              <Link href="/productos?kind=RENEWABLE_ENERGY" className="rounded-lg border border-white/40 px-6 py-3 font-semibold text-white hover:bg-white/10 transition">
+                Ver productos solares
+              </Link>
+            </div>
+          </div>
+          {/* Imagen destacada a la derecha */}
+          <div className="mt-10 hidden lg:block">
+            <div className="relative mx-auto h-80 w-80 overflow-hidden rounded-2xl shadow-2xl ring-4 ring-white/20">
+              <Image
+                src="/products/panel-solar-bifacial-600w.jpg"
+                alt="Panel solar bifacial 600W"
+                fill
+                className="object-cover"
+              />
+            </div>
           </div>
         </div>
       </section>
