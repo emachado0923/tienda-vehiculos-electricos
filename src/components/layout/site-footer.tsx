@@ -40,6 +40,13 @@ export function SiteFooter({ config }: { config: SiteConfig }) {
           </ul>
         </div>
         <div>
+          <p className="font-semibold text-white">Servicios</p>
+          <ul className="mt-3 space-y-2 text-sm">
+            <li><Link href="/servicios/instalacion-cargadores" className="hover:text-white">⚡ Instalación de cargadores</Link></li>
+            <li><Link href="/servicios/instalacion-solar" className="hover:text-white">☀️ Instalación solar</Link></li>
+          </ul>
+        </div>
+        <div>
           <p className="font-semibold text-white">Contacto</p>
           <ul className="mt-3 space-y-2 text-sm">
             {config.contactEmail && <li>✉ {config.contactEmail}</li>}
