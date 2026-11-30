@@ -70,7 +70,7 @@ export default function InstalacionSolarPage() {
             src="/images/solar-house-panels.jpg"
             alt="Técnico instalando paneles solares en casa residencial"
             fill
-            className="object-cover object-top"
+            className="object-cover object-center"
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-r from-night-900/85 via-night-900/60 to-transparent" />
