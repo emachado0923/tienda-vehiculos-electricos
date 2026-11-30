@@ -59,49 +59,38 @@ export default function InstalacionCargadoresPage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-brand-500 to-brand-700 py-20 text-white">
-        {/* Imagen de fondo */}
+      <section className="relative overflow-hidden py-32 text-white">
+        {/* Imagen de fondo a pantalla completa */}
         <div className="absolute inset-0">
           <Image
-            src="/products/wallbox-tipo-2-7-4kw.jpg"
-            alt="Cargador wallbox instalado"
+            src="/images/ev-charging-wallbox.jpg"
+            alt="Auto eléctrico siendo cargado con wallbox"
             fill
-            className="object-cover opacity-20 mix-blend-luminosity"
+            className="object-cover"
             priority
           />
-          <div className="absolute inset-0 bg-gradient-to-br from-brand-600/80 to-brand-800/90" />
+          <div className="absolute inset-0 bg-gradient-to-r from-night-900/85 via-night-900/60 to-transparent" />
         </div>
-        {/* Contenido */}
-        <div className="relative mx-auto max-w-5xl px-4 lg:grid lg:grid-cols-2 lg:items-center lg:gap-12">
-          <div>
-            <span className="mb-4 inline-block rounded-full bg-white/20 px-4 py-1 text-sm font-semibold">
+        {/* Contenido centrado a la izquierda */}
+        <div className="relative mx-auto max-w-5xl px-4">
+          <div className="max-w-xl">
+            <span className="mb-4 inline-block rounded-full bg-white/20 px-4 py-1 text-sm font-semibold backdrop-blur-sm">
               Servicio profesional
             </span>
             <h1 className="text-4xl font-bold leading-tight sm:text-5xl">
               Instalación de<br /> Cargadores Wallbox
             </h1>
-            <p className="mt-4 max-w-xl text-lg text-white/90">
+            <p className="mt-4 text-lg text-white/90">
               Instalamos tu cargador eléctrico en casa, oficina o parqueadero.
               Visita técnica gratuita, certificación RETIE y garantía incluida.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#cotizar" className="rounded-lg bg-white px-6 py-3 font-semibold text-brand-700 shadow hover:bg-brand-50 transition">
+              <a href="#cotizar" className="rounded-lg bg-brand-500 px-6 py-3 font-semibold text-white shadow hover:bg-brand-600 transition">
                 Solicitar cotización gratis
               </a>
               <Link href="/productos?kind=EV_ACCESSORY" className="rounded-lg border border-white/40 px-6 py-3 font-semibold text-white hover:bg-white/10 transition">
                 Ver cargadores
               </Link>
-            </div>
-          </div>
-          {/* Imagen destacada a la derecha */}
-          <div className="mt-10 hidden lg:block">
-            <div className="relative mx-auto h-80 w-80 overflow-hidden rounded-2xl shadow-2xl ring-4 ring-white/20">
-              <Image
-                src="/products/wallbox-tipo-2-7-4kw.jpg"
-                alt="Wallbox tipo 2 de 7.4 kW"
-                fill
-                className="object-cover"
-              />
             </div>
           </div>
         </div>
