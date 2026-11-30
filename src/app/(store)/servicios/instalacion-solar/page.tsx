@@ -67,7 +67,7 @@ export default function InstalacionSolarPage() {
         {/* Imagen de fondo a pantalla completa */}
         <div className="absolute inset-0">
           <Image
-            src="/images/solar-installation-hero.jpg"
+            src="/images/solar-house-panels.jpg"
             alt="Técnico instalando paneles solares en casa residencial"
             fill
             className="object-cover object-top"
