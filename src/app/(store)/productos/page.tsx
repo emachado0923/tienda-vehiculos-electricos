@@ -6,12 +6,35 @@ import { CatalogFilters } from "@/components/product/catalog-filters";
 import { SortSelect } from "@/components/product/sort-select";
 import { Pagination } from "@/components/ui/pagination";
 
-export const metadata: Metadata = { title: "Catálogo" };
-
 type PageProps = {
   // Next.js 15+: searchParams es una Promise
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+/**
+ * SEO del catálogo: las páginas de categoría/línea son indexables con URL
+ * canónica propia; búsquedas y combinaciones de filtros no se indexan
+ * (evita miles de URLs casi duplicadas), pero sus enlaces sí se siguen.
+ */
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const params = await searchParams;
+  const one = (k: string) => (Array.isArray(params[k]) ? params[k][0] : params[k]);
+  const category = one("category");
+  const kind = one("kind");
+  const otherFilters = Object.keys(params).some((k) => !["category", "kind"].includes(k));
+
+  const canonical = category
+    ? `/productos?category=${encodeURIComponent(category)}`
+    : kind
+      ? `/productos?kind=${encodeURIComponent(kind)}`
+      : "/productos";
+
+  return {
+    title: "Catálogo",
+    alternates: { canonical },
+    robots: otherFilters ? { index: false, follow: true } : undefined,
+  };
+}
 
 /**
  * Catálogo de productos (Server Component).

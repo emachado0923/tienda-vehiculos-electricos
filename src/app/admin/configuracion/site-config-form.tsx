@@ -52,6 +52,12 @@ const SECTIONS: { title: string; fields: { name: string; label: string; type?: s
       { name: "freeShippingThreshold", label: "Envío gratis desde (COP, vacío = nunca)", type: "number" },
     ],
   },
+  {
+    title: "Alertas de inventario",
+    fields: [
+      { name: "alertEmail", label: "Correo para alertas de stock bajo (vacío = correo de contacto)", type: "email" },
+    ],
+  },
 ];
 
 export function SiteConfigForm({ config }: { config: Config }) {

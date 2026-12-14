@@ -30,6 +30,7 @@ export default async function EditProductPage({ params }: PageProps) {
     price: Number(product.price),
     compareAtPrice: product.compareAtPrice ? Number(product.compareAtPrice) : null,
     stock: product.stock,
+    lowStockThreshold: product.lowStockThreshold,
     categoryId: product.categoryId,
     brand: product.brand ?? "",
     isActive: product.isActive,

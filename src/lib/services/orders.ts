@@ -1,6 +1,7 @@
 import "server-only";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { releaseCouponUse } from "@/lib/services/coupons";
 
 /** Horas que un pedido sin pagar conserva el stock reservado. */
 export const ORDER_HOLD_HOURS = 2;
@@ -24,6 +25,9 @@ export async function expireAbandonedOrders(): Promise<{ checked: number; cancel
         data: { status: OrderStatus.CANCELLED },
       });
       if (count === 0) return false;
+
+      const order = await tx.order.findUniqueOrThrow({ where: { id }, select: { couponId: true } });
+      await releaseCouponUse(tx, order.couponId);
 
       const items = await tx.orderItem.findMany({ where: { orderId: id } });
       for (const item of items) {

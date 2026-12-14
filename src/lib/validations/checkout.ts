@@ -25,6 +25,7 @@ export const checkoutSchema = z.object({
   address: addressSchema,
   paymentMethod: z.enum(PaymentMethod),
   saveAddress: z.boolean().default(false),
+  couponCode: z.string().trim().max(40).optional(),
 });
 
 export type CheckoutInput = z.input<typeof checkoutSchema>;

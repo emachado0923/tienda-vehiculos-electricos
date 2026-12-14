@@ -104,7 +104,7 @@ const ORDER_BY: Record<NonNullable<ProductFilters["sort"]>, Prisma.ProductOrderB
   title: { title: "asc" },
 };
 
-const cardSelect = {
+export const cardSelect = {
   id: true,
   slug: true,
   title: true,
@@ -114,6 +114,8 @@ const cardSelect = {
   stock: true,
   connectorType: true,
   powerKw: true,
+  ratingAvg: true,
+  reviewCount: true,
   category: { select: { name: true } },
   images: { select: { url: true }, orderBy: { position: "asc" }, take: 1 },
 } satisfies Prisma.ProductSelect;
@@ -134,6 +136,8 @@ export function toCardDTO(p: CardRow): ProductCardDTO {
     categoryName: p.category.name,
     connectorType: p.connectorType,
     powerKw: p.powerKw ? Number(p.powerKw) : null,
+    ratingAvg: Number(p.ratingAvg),
+    reviewCount: p.reviewCount,
   };
 }
 

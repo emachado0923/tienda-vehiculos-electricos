@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ConnectorType } from "@prisma/client";
 import { AddToCartButton } from "@/components/cart/add-to-cart-button";
 import { LogoMark } from "@/components/brand/logo";
+import { StarRating } from "@/components/product/star-rating";
 import { CONNECTOR_LABELS } from "@/lib/constants";
 import { formatPrice } from "@/lib/utils";
 import type { ProductCardDTO } from "@/types";
@@ -47,6 +48,8 @@ export function ProductCard({ product }: { product: ProductCardDTO }) {
         <Link href={`/productos/${product.slug}`} className="line-clamp-2 font-semibold text-slate-900 hover:text-brand-700">
           {product.title}
         </Link>
+
+        {product.reviewCount > 0 && <StarRating rating={product.ratingAvg} count={product.reviewCount} />}
 
         {/* Chips técnicos: conector y potencia */}
         <div className="flex flex-wrap gap-1.5">

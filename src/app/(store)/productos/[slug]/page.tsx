@@ -2,26 +2,62 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
 import { getProductBySlug } from "@/lib/queries/products";
+import { hasPurchasedProduct } from "@/lib/services/reviews";
 import { AddToCartButton } from "@/components/cart/add-to-cart-button";
 import { LogoMark } from "@/components/brand/logo";
+import { ReviewForm } from "@/components/product/review-form";
+import { StarRating } from "@/components/product/star-rating";
+import { WishlistButton } from "@/components/product/wishlist-button";
 import { CONNECTOR_LABELS, INVERTER_LABELS, PANEL_LABELS } from "@/lib/constants";
-import { formatPrice } from "@/lib/utils";
+import { absoluteUrl, jsonLd, SITE_URL } from "@/lib/seo";
+import { formatDate, formatPrice } from "@/lib/utils";
 
 type PageProps = { params: Promise<{ slug: string }> };
+
+/** Descripción para buscadores: la corta, o el inicio de la larga (máx. 160 caracteres). */
+const metaDescription = (p: { shortDescription: string | null; description: string }) =>
+  (p.shortDescription ?? p.description.replace(/\s+/g, " ")).slice(0, 160);
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
-  return product
-    ? { title: product.title, description: product.shortDescription ?? undefined }
-    : { title: "Producto no encontrado" };
+  if (!product) return { title: "Producto no encontrado", robots: { index: false } };
+
+  const description = metaDescription(product);
+  const images = product.images.slice(0, 4).map((img) => ({ url: absoluteUrl(img.url), alt: img.alt ?? product.title }));
+  return {
+    title: product.title,
+    description,
+    alternates: { canonical: `/productos/${product.slug}` },
+    openGraph: { type: "website", title: product.title, description, url: `/productos/${product.slug}`, images },
+    twitter: { card: images.length ? "summary_large_image" : "summary", title: product.title, description },
+  };
 }
 
 export default async function ProductPage({ params }: PageProps) {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   if (!product) notFound();
+
+  const session = await auth();
+  const userId = session?.user?.id;
+  const [reviews, myReview, canReview, wishlisted] = await Promise.all([
+    prisma.review.findMany({
+      where: { productId: product.id, status: "APPROVED" },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      include: { user: { select: { name: true } } },
+    }),
+    userId ? prisma.review.findUnique({ where: { productId_userId: { productId: product.id, userId } } }) : null,
+    userId ? hasPurchasedProduct(userId, product.id) : false,
+    userId
+      ? prisma.wishlistItem.findUnique({ where: { userId_productId: { userId, productId: product.id } } }).then(Boolean)
+      : false,
+  ]);
+  const ratingAvg = Number(product.ratingAvg);
 
   const price = Number(product.price);
   const compareAt = product.compareAtPrice ? Number(product.compareAtPrice) : null;
@@ -38,8 +74,59 @@ export default async function ProductPage({ params }: PageProps) {
     ...Object.entries(specs),
   ];
 
+  // Datos estructurados (schema.org) para resultados enriquecidos de Google:
+  // precio, disponibilidad, calificación y ruta de navegación.
+  const productUrl = `${SITE_URL}/productos/${product.slug}`;
+  const structuredData = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: product.title,
+      description: metaDescription(product),
+      sku: product.sku,
+      url: productUrl,
+      image: product.images.map((img) => absoluteUrl(img.url)),
+      category: product.category.name,
+      ...(product.brand ? { brand: { "@type": "Brand", name: product.brand } } : {}),
+      offers: {
+        "@type": "Offer",
+        url: productUrl,
+        priceCurrency: "COP",
+        price: price.toFixed(0),
+        availability: product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+        itemCondition: "https://schema.org/NewCondition",
+      },
+      ...(product.reviewCount > 0
+        ? {
+            aggregateRating: {
+              "@type": "AggregateRating",
+              ratingValue: ratingAvg.toFixed(1),
+              reviewCount: product.reviewCount,
+            },
+            review: reviews.slice(0, 5).map((r) => ({
+              "@type": "Review",
+              reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 },
+              author: { "@type": "Person", name: r.user.name ?? "Cliente" },
+              datePublished: r.createdAt.toISOString().slice(0, 10),
+              reviewBody: r.comment,
+            })),
+          }
+        : {}),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Catálogo", item: `${SITE_URL}/productos` },
+        { "@type": "ListItem", position: 2, name: product.category.name, item: `${SITE_URL}/productos?category=${product.category.slug}` },
+        { "@type": "ListItem", position: 3, name: product.title, item: productUrl },
+      ],
+    },
+  ];
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData)} />
       <nav className="mb-6 text-sm text-slate-500">
         <Link href="/productos" className="hover:text-brand-700">Catálogo</Link>
         {" / "}
@@ -74,6 +161,11 @@ export default async function ProductPage({ params }: PageProps) {
         {/* Información */}
         <div>
           <h1 className="text-3xl font-bold tracking-tight">{product.title}</h1>
+          {product.reviewCount > 0 && (
+            <a href="#resenas" className="mt-2 inline-block hover:opacity-80">
+              <StarRating rating={ratingAvg} count={product.reviewCount} />
+            </a>
+          )}
           {product.shortDescription && <p className="mt-3 text-slate-600">{product.shortDescription}</p>}
 
           <div className="mt-6 flex items-baseline gap-3">
@@ -99,6 +191,13 @@ export default async function ProductPage({ params }: PageProps) {
               stock: product.stock,
             }}
           />
+          <WishlistButton
+            productId={product.id}
+            slug={product.slug}
+            initialWishlisted={wishlisted}
+            isLoggedIn={!!userId}
+            className="mt-3"
+          />
 
           <section className="mt-10">
             <h2 className="mb-3 text-lg font-semibold">Especificaciones técnicas</h2>
@@ -118,6 +217,68 @@ export default async function ProductPage({ params }: PageProps) {
           </section>
         </div>
       </div>
+
+      {/* Reseñas */}
+      <section id="resenas" className="mt-16 scroll-mt-24">
+        <div className="mb-6 flex flex-wrap items-center gap-4">
+          <h2 className="text-2xl font-bold">Opiniones de clientes</h2>
+          {product.reviewCount > 0 && (
+            <span className="flex items-center gap-2">
+              <StarRating rating={ratingAvg} size="md" />
+              <span className="font-semibold">{ratingAvg.toFixed(1)}</span>
+              <span className="text-sm text-slate-500">· {product.reviewCount} reseña{product.reviewCount === 1 ? "" : "s"}</span>
+            </span>
+          )}
+        </div>
+
+        <div className="grid gap-10 lg:grid-cols-[1fr_380px]">
+          <div className="space-y-4">
+            {reviews.length === 0 && <p className="text-slate-500">Todavía no hay reseñas de este producto.</p>}
+            {reviews.map((r) => (
+              <article key={r.id} className="card p-5">
+                <div className="flex flex-wrap items-center gap-3">
+                  <StarRating rating={r.rating} />
+                  {r.title && <h3 className="font-semibold">{r.title}</h3>}
+                </div>
+                <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{r.comment}</p>
+                <p className="mt-3 text-xs text-slate-500">
+                  {r.user.name ?? "Cliente"} · {formatDate(r.createdAt)} · <span className="text-brand-700">✓ Compra verificada</span>
+                </p>
+              </article>
+            ))}
+          </div>
+
+          <aside>
+            {!userId ? (
+              <p className="card p-5 text-sm text-slate-600">
+                <Link href={`/login?callbackUrl=${encodeURIComponent(`/productos/${product.slug}`)}`} className="font-semibold text-brand-700 hover:underline">
+                  Inicia sesión
+                </Link>{" "}
+                para opinar sobre un producto que hayas recibido.
+              </p>
+            ) : canReview ? (
+              <div className="space-y-3">
+                <h3 className="font-semibold">{myReview ? "Tu reseña" : "Escribe una reseña"}</h3>
+                {myReview && (
+                  <p className={`rounded-lg p-3 text-xs ${myReview.status === "APPROVED" ? "bg-brand-50 text-brand-700" : myReview.status === "REJECTED" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"}`}>
+                    {myReview.status === "APPROVED" && "Publicada. Si la editas, se revisará de nuevo."}
+                    {myReview.status === "PENDING" && "En revisión: la publicaremos pronto."}
+                    {myReview.status === "REJECTED" && "No fue publicada por no cumplir nuestras normas. Puedes editarla y enviarla de nuevo."}
+                  </p>
+                )}
+                <ReviewForm
+                  productId={product.id}
+                  initial={myReview ? { rating: myReview.rating, title: myReview.title ?? "", comment: myReview.comment } : undefined}
+                />
+              </div>
+            ) : (
+              <p className="card p-5 text-sm text-slate-600">
+                Podrás dejar tu reseña cuando recibas este producto. Solo publicamos opiniones de compras verificadas.
+              </p>
+            )}
+          </aside>
+        </div>
+      </section>
     </div>
   );
 }

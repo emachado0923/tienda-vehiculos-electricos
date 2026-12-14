@@ -11,6 +11,8 @@ import { requireAdmin, requireUser } from "@/lib/auth-guards";
 import { getSiteConfig } from "@/lib/queries/site-config";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
 import { processMockPayment } from "@/lib/payments/mock-gateway";
+import { claimCouponUse, computeDiscount, CouponError, findValidCoupon, releaseCouponUse } from "@/lib/services/coupons";
+import { notifyLowStock } from "@/lib/services/stock-alerts";
 
 type PlaceOrderResult =
   | { ok: true; orderId: string; orderNumber: number; redirectUrl?: string }
@@ -21,7 +23,8 @@ class CheckoutError extends Error {}
 /**
  * Crea un pedido a partir del carrito del cliente.
  *  1. Valida el input (nunca confiamos en precios enviados por el cliente).
- *  2. En una transacción: relee precios/stock de BD, descuenta stock y crea el pedido.
+ *  2. En una transacción: relee precios/stock de BD, valida y reserva el cupón,
+ *     descuenta stock y crea el pedido.
  *  3. Con Wompi configurado, devuelve la URL de pago (el estado lo confirma el webhook);
  *     si no, procesa el pago simulado y actualiza el estado.
  */
@@ -32,7 +35,7 @@ export async function placeOrderAction(input: CheckoutInput): Promise<PlaceOrder
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
-  const { items, address, paymentMethod, saveAddress } = parsed.data;
+  const { items, address, paymentMethod, saveAddress, couponCode } = parsed.data;
   const config = await getSiteConfig();
 
   let order;
@@ -70,6 +73,12 @@ export async function placeOrderAction(input: CheckoutInput): Promise<PlaceOrder
         }
       }
 
+      // Cupón: se valida contra el subtotal real y se reserva un uso (atómico)
+      const coupon = couponCode ? await findValidCoupon(tx, couponCode, user.id, subtotal) : null;
+      const discount = coupon ? computeDiscount(coupon, subtotal) : new Prisma.Decimal(0);
+      if (coupon) await claimCouponUse(tx, coupon);
+
+      // El envío gratis se evalúa sobre el subtotal de productos (antes del descuento)
       const freeShipping =
         config.freeShippingThreshold && subtotal.gte(config.freeShippingThreshold);
       const shippingFee = freeShipping ? new Prisma.Decimal(0) : config.flatShippingFee;
@@ -83,15 +92,20 @@ export async function placeOrderAction(input: CheckoutInput): Promise<PlaceOrder
           userId: user.id,
           paymentMethod,
           subtotal,
+          discount,
+          couponId: coupon?.id ?? null,
+          couponCode: coupon?.code ?? null,
           shippingFee,
-          total: subtotal.add(shippingFee),
+          total: subtotal.sub(discount).add(shippingFee),
           shippingAddress: address,
           items: { create: orderItems },
         },
       });
     });
   } catch (error) {
-    if (error instanceof CheckoutError) return { ok: false, message: error.message };
+    if (error instanceof CheckoutError || error instanceof CouponError) {
+      return { ok: false, message: error.message };
+    }
     console.error(error);
     return { ok: false, message: "No se pudo crear el pedido. Intenta de nuevo." };
   }
@@ -116,10 +130,52 @@ export async function placeOrderAction(input: CheckoutInput): Promise<PlaceOrder
     const to = user.email;
     after(() => sendEmail(orderConfirmationEmail(to, finalOrder)));
   }
+  after(() => notifyLowStock(items));
 
   revalidatePath("/cuenta");
   revalidatePath("/admin/pedidos");
   return { ok: true, orderId: order.id, orderNumber: order.number };
+}
+
+const previewCouponSchema = z.object({
+  code: z.string().trim().min(1, "Escribe un código").max(40),
+  items: checkoutSchema.shape.items,
+});
+
+export type CouponPreview =
+  | { ok: true; code: string; discount: number; description: string | null }
+  | { ok: false; message: string };
+
+/**
+ * Vista previa del cupón en el checkout. Recalcula el subtotal con los
+ * precios de BD; el valor definitivo se vuelve a validar al crear el pedido.
+ */
+export async function previewCouponAction(input: z.input<typeof previewCouponSchema>): Promise<CouponPreview> {
+  const user = await requireUser();
+  const parsed = previewCouponSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+
+  const products = await prisma.product.findMany({
+    where: { id: { in: parsed.data.items.map((i) => i.productId) }, isActive: true },
+    select: { id: true, price: true },
+  });
+  const subtotal = parsed.data.items.reduce((sum, item) => {
+    const price = products.find((p) => p.id === item.productId)?.price;
+    return price ? sum.add(price.mul(item.quantity)) : sum;
+  }, new Prisma.Decimal(0));
+
+  try {
+    const coupon = await findValidCoupon(prisma, parsed.data.code, user.id, subtotal);
+    return {
+      ok: true,
+      code: coupon.code,
+      discount: Number(computeDiscount(coupon, subtotal)),
+      description: coupon.description,
+    };
+  } catch (error) {
+    if (error instanceof CouponError) return { ok: false, message: error.message };
+    throw error;
+  }
 }
 
 const updateStatusSchema = z.object({
@@ -147,6 +203,7 @@ export async function updateOrderStatusAction(formData: FormData) {
     const restock =
       status === OrderStatus.CANCELLED && current.status !== OrderStatus.CANCELLED;
     if (restock) {
+      await releaseCouponUse(tx, current.couponId);
       for (const item of current.items) {
         if (item.productId) {
           await tx.product.update({

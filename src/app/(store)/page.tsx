@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getSiteConfig } from "@/lib/queries/site-config";
 import { getFeaturedProducts } from "@/lib/queries/products";
 import { ProductCard } from "@/components/product/product-card";
+import { absoluteUrl, jsonLd, SITE_URL } from "@/lib/seo";
 
 const HIGHLIGHTS = [
   { icon: "🔌", title: "Cargadores y wallbox", href: "/productos?kind=EV_ACCESSORY&category=cargadores" },
@@ -14,8 +15,35 @@ const HIGHLIGHTS = [
 export default async function HomePage() {
   const [config, featured] = await Promise.all([getSiteConfig(), getFeaturedProducts()]);
 
+  // schema.org: identidad de la tienda (logo, contacto, redes) y búsqueda interna
+  const sameAs = [config.facebookUrl, config.instagramUrl, config.xUrl, config.youtubeUrl, config.tiktokUrl, config.linkedinUrl].filter(Boolean);
+  const structuredData = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: config.storeName,
+      url: SITE_URL,
+      ...(config.logoUrl ? { logo: absoluteUrl(config.logoUrl) } : {}),
+      ...(config.contactEmail ? { email: config.contactEmail } : {}),
+      ...(config.contactPhone ? { telephone: config.contactPhone } : {}),
+      ...(sameAs.length ? { sameAs } : {}),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: config.storeName,
+      url: SITE_URL,
+      potentialAction: {
+        "@type": "SearchAction",
+        target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/productos?q={search_term_string}` },
+        "query-input": "required name=search_term_string",
+      },
+    },
+  ];
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData)} />
       {/* Hero administrable desde /admin/configuracion */}
       <section className="relative overflow-hidden bg-night-900 text-white">
         {config.heroImageUrl && (

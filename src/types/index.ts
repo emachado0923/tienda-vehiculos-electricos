@@ -14,6 +14,8 @@ export type ProductCardDTO = {
   categoryName: string;
   connectorType: string | null;
   powerKw: number | null;
+  ratingAvg: number;
+  reviewCount: number;
 };
 
 export type CartItem = {

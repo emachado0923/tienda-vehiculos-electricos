@@ -20,6 +20,7 @@ function toProductData(input: ProductInput) {
     price: new Prisma.Decimal(input.price),
     compareAtPrice: input.compareAtPrice ? new Prisma.Decimal(input.compareAtPrice) : null,
     stock: input.stock,
+    lowStockThreshold: input.lowStockThreshold,
     brand: input.brand ?? null,
     isActive: input.isActive,
     isFeatured: input.isFeatured,

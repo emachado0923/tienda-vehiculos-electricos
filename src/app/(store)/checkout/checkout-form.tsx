@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { Address, PaymentMethod } from "@prisma/client";
 import { useCart } from "@/components/cart/cart-provider";
-import { placeOrderAction } from "@/actions/order.actions";
+import { placeOrderAction, previewCouponAction, type CouponPreview } from "@/actions/order.actions";
 import { PAYMENT_METHOD_LABELS } from "@/lib/constants";
 import { formatPrice } from "@/lib/utils";
 
@@ -31,8 +31,29 @@ export function CheckoutForm({ savedAddresses, shipping }: Props) {
   const [saveAddress, setSaveAddress] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CARD");
 
+  // Cupón: `coupon` es el aplicado (validado por el servidor)
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState<Extract<CouponPreview, { ok: true }> | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [isCheckingCoupon, startCouponTransition] = useTransition();
+
   const shippingFee =
     shipping.freeThreshold !== null && subtotal >= shipping.freeThreshold ? 0 : shipping.flatFee;
+  const discount = coupon?.discount ?? 0;
+  const cartItems = items.map((i) => ({ productId: i.productId, quantity: i.quantity }));
+
+  function applyCoupon() {
+    setCouponError(null);
+    startCouponTransition(async () => {
+      const result = await previewCouponAction({ code: couponInput, items: cartItems });
+      if (result.ok) {
+        setCoupon(result);
+        setCouponInput("");
+      } else {
+        setCouponError(result.message);
+      }
+    });
+  }
 
   if (ready && items.length === 0) {
     return <p className="text-slate-600">Tu carrito está vacío.</p>;
@@ -53,10 +74,11 @@ export function CheckoutForm({ savedAddresses, shipping }: Props) {
 
     startTransition(async () => {
       const result = await placeOrderAction({
-        items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+        items: cartItems,
         address: shippingAddress,
         paymentMethod,
         saveAddress: !selected && saveAddress,
+        couponCode: coupon?.code,
       });
       if (!result.ok) {
         setError(result.message);
@@ -148,10 +170,58 @@ export function CheckoutForm({ savedAddresses, shipping }: Props) {
             </li>
           ))}
         </ul>
+        {/* Cupón de descuento */}
+        <div className="border-t border-slate-100 pt-3">
+          {coupon ? (
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+              <span>
+                Cupón <b className="font-mono">{coupon.code}</b> aplicado
+                {coupon.description && <span className="block text-xs">{coupon.description}</span>}
+              </span>
+              <button type="button" onClick={() => setCoupon(null)} className="text-xs font-medium underline">
+                Quitar
+              </button>
+            </div>
+          ) : (
+            <>
+              <label htmlFor="coupon" className="label">¿Tienes un cupón?</label>
+              <div className="flex gap-2">
+                <input
+                  id="coupon"
+                  className="input font-mono uppercase"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Enter aplica el cupón en vez de enviar el pedido
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (couponInput.trim()) applyCoupon();
+                    }
+                  }}
+                  placeholder="CÓDIGO"
+                  autoComplete="off"
+                />
+                <button
+                  type="button"
+                  onClick={applyCoupon}
+                  disabled={!couponInput.trim() || isCheckingCoupon || !ready}
+                  className="btn-secondary shrink-0"
+                >
+                  {isCheckingCoupon ? "…" : "Aplicar"}
+                </button>
+              </div>
+              {couponError && <p className="mt-1 text-xs text-rose-600" role="alert">{couponError}</p>}
+            </>
+          )}
+        </div>
+
         <div className="space-y-1 border-t border-slate-100 pt-3 text-sm">
           <div className="flex justify-between"><span>Subtotal</span><span>{formatPrice(subtotal)}</span></div>
+          {discount > 0 && (
+            <div className="flex justify-between text-emerald-700"><span>Descuento</span><span>−{formatPrice(discount)}</span></div>
+          )}
           <div className="flex justify-between"><span>Envío</span><span>{shippingFee === 0 ? "Gratis" : formatPrice(shippingFee)}</span></div>
-          <div className="flex justify-between pt-2 text-base font-bold"><span>Total</span><span>{formatPrice(subtotal + shippingFee)}</span></div>
+          <div className="flex justify-between pt-2 text-base font-bold"><span>Total</span><span>{formatPrice(subtotal - discount + shippingFee)}</span></div>
         </div>
         {error && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
         <button type="submit" disabled={isPending || !ready} className="btn-primary w-full">

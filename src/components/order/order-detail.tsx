@@ -62,6 +62,12 @@ export function OrderDetail({ order }: { order: Order & { items: OrderItem[] } }
           </tbody>
           <tfoot className="text-sm">
             <tr><td colSpan={3} className="px-4 pt-3 text-right text-slate-500">Subtotal</td><td className="px-4 pt-3 text-right">{formatPrice(Number(order.subtotal))}</td></tr>
+            {Number(order.discount) > 0 && (
+              <tr className="text-emerald-700">
+                <td colSpan={3} className="px-4 text-right">Descuento{order.couponCode ? ` (${order.couponCode})` : ""}</td>
+                <td className="px-4 text-right">−{formatPrice(Number(order.discount))}</td>
+              </tr>
+            )}
             <tr><td colSpan={3} className="px-4 text-right text-slate-500">Envío</td><td className="px-4 text-right">{formatPrice(Number(order.shippingFee))}</td></tr>
             <tr className="font-bold"><td colSpan={3} className="px-4 pb-3 text-right">Total</td><td className="px-4 pb-3 text-right">{formatPrice(Number(order.total))}</td></tr>
           </tfoot>

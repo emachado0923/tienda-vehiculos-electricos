@@ -22,6 +22,7 @@ const siteConfigSchema = z.object({
   heroCtaText: optionalText,
   heroCtaUrl: optionalText,
   contactEmail: z.union([z.literal("").transform(() => null), z.string().trim().email("Correo inválido")]),
+  alertEmail: z.union([z.literal("").transform(() => null), z.string().trim().email("Correo inválido")]),
   contactPhone: optionalText,
   whatsapp: optionalText,
   address: optionalText,

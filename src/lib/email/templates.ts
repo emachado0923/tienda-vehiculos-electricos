@@ -96,6 +96,7 @@ export function orderConfirmationEmail(to: string, order: OrderWithItems): Email
        ${approved ? "" : `<p style="background:#fef2f2;color:#b91c1c;padding:12px;border-radius:8px">El pago no fue aprobado. Tu pedido quedó pendiente: contáctanos para completarlo.</p>`}
        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">${rows}
          <tr><td style="padding:6px 0;color:#64748b">Subtotal</td><td style="text-align:right">${formatPrice(Number(order.subtotal))}</td></tr>
+         ${Number(order.discount) > 0 ? `<tr><td style="padding:6px 0;color:#15803d">Descuento${order.couponCode ? ` (${esc(order.couponCode)})` : ""}</td><td style="text-align:right;color:#15803d">−${formatPrice(Number(order.discount))}</td></tr>` : ""}
          <tr><td style="padding:6px 0;color:#64748b">Envío</td><td style="text-align:right">${Number(order.shippingFee) === 0 ? "Gratis" : formatPrice(Number(order.shippingFee))}</td></tr>
          <tr><td style="padding:6px 0;font-weight:800">Total</td><td style="text-align:right;font-weight:800">${formatPrice(Number(order.total))}</td></tr>
        </table>
@@ -135,6 +136,33 @@ export function orderStatusEmail(to: string, order: Order): EmailMessage | null 
        <p style="margin:0 0 6px;color:#64748b">Pedido <b>#${order.number}</b></p>
        <p style="line-height:1.6">${copy.body}</p>${tracking}
        <p style="margin:24px 0 0">${button(`${APP_URL()}/cuenta/pedidos/${order.id}`, "Ver mi pedido")}</p>`,
+    ),
+  };
+}
+
+type LowStockProduct = { id: string; title: string; sku: string; stock: number; lowStockThreshold: number };
+
+/** Alerta interna para el admin: productos que bajaron del stock mínimo. */
+export function lowStockEmail(to: string, products: LowStockProduct[]): EmailMessage {
+  const rows = products
+    .map(
+      (p) => `<tr>
+        <td style="padding:8px 0;border-bottom:1px solid #eee"><a href="${APP_URL()}/admin/productos/${p.id}/editar" style="color:#1b1f3b">${esc(p.title)}</a><br><span style="color:#64748b;font-size:12px">SKU ${esc(p.sku)} · mínimo ${p.lowStockThreshold}</span></td>
+        <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:800;color:${p.stock === 0 ? "#b91c1c" : "#b45309"}">${p.stock === 0 ? "AGOTADO" : `${p.stock} und.`}</td>
+      </tr>`,
+    )
+    .join("");
+
+  return {
+    to,
+    subject: `⚠️ Stock bajo: ${products.length === 1 ? products[0].title : `${products.length} productos`}`,
+    text: `Productos con stock bajo:\n${products.map((p) => `- ${p.title} (SKU ${p.sku}): ${p.stock} und.`).join("\n")}\n${APP_URL()}/admin/productos?stock=low`,
+    html: layout(
+      "Stock bajo",
+      `<h1 style="margin:0 0 12px;font-size:22px">Productos con stock bajo</h1>
+       <p style="line-height:1.6">Una venta reciente dejó estos productos en o por debajo de su stock mínimo:</p>
+       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">${rows}</table>
+       <p style="margin:24px 0 0">${button(`${APP_URL()}/admin/productos?stock=low`, "Ver inventario")}</p>`,
     ),
   };
 }

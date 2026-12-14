@@ -71,6 +71,19 @@ enum PaymentStatus {
   REFUNDED
 }
 
+/// Tipo de descuento de un cupón.
+enum CouponType {
+  PERCENT // Porcentaje sobre el subtotal de productos (1–100)
+  FIXED // Monto fijo en COP
+}
+
+/// Estado de moderación de una reseña.
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum PaymentMethod {
   CARD
   PSE
@@ -83,16 +96,18 @@ enum PaymentMethod {
 // -------------------------------------------------------------
 
 model User {
-  id           String    @id @default(cuid())
+  id           String         @id @default(cuid())
   name         String?
-  email        String    @unique
+  email        String         @unique
   passwordHash String
-  role         Role      @default(CUSTOMER)
+  role         Role           @default(CUSTOMER)
   phone        String?
   addresses    Address[]
   orders       Order[]
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  reviews      Review[]
+  wishlist     WishlistItem[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 }
 
 model Address {
@@ -167,9 +182,18 @@ model Product {
   /// { "Corriente": "32 A", "Fases": "Trifásica", "Longitud cable": "5 m", "IP": "IP65" }
   specs Json?
 
-  orderItems OrderItem[]
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
+  /// Umbral de stock bajo: al llegar a este valor se alerta al admin por correo.
+  lowStockThreshold Int @default(5)
+
+  /// Calificación agregada (solo reseñas aprobadas). Se recalcula al moderar.
+  ratingAvg   Decimal @default(0) @db.Decimal(3, 2)
+  reviewCount Int     @default(0)
+
+  orderItems   OrderItem[]
+  reviews      Review[]
+  wishlistedBy WishlistItem[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 
   @@index([categoryId])
   @@index([connectorType])
@@ -207,6 +231,7 @@ model Order {
   paymentRef    String? // ID de transacción devuelto por la pasarela
 
   subtotal    Decimal @db.Decimal(12, 2)
+  discount    Decimal @default(0) @db.Decimal(12, 2) // Descuento del cupón (sobre el subtotal)
   shippingFee Decimal @default(0) @db.Decimal(12, 2)
   tax         Decimal @default(0) @db.Decimal(12, 2)
   total       Decimal @db.Decimal(12, 2)
@@ -214,6 +239,11 @@ model Order {
 
   /// Copia inmutable de la dirección de envío al momento de la compra
   shippingAddress Json
+
+  /// Cupón aplicado. El código se copia para el histórico.
+  couponId   String?
+  coupon     Coupon? @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  couponCode String? @db.VarChar(40)
 
   trackingNumber String?
   carrier        String?
@@ -225,6 +255,7 @@ model Order {
 
   @@index([userId])
   @@index([status])
+  @@index([couponId])
 }
 
 model OrderItem {
@@ -243,6 +274,68 @@ model OrderItem {
   quantity  Int
 
   @@index([orderId])
+  @@index([productId])
+}
+
+// -------------------------------------------------------------
+//  Cupones de descuento
+// -------------------------------------------------------------
+
+model Coupon {
+  id          String     @id @default(cuid())
+  code        String     @unique @db.VarChar(40) // Se guarda en MAYÚSCULAS
+  description String?    @db.VarChar(200)
+  type        CouponType
+  value       Decimal    @db.Decimal(12, 2) // % (PERCENT) o COP (FIXED)
+
+  minSubtotal    Decimal? @db.Decimal(12, 2) // Compra mínima para aplicarlo
+  maxDiscount    Decimal? @db.Decimal(12, 2) // Tope del descuento (útil en PERCENT)
+  maxUses        Int? // Usos totales permitidos (null = ilimitado)
+  usedCount      Int      @default(0) // Pedidos no cancelados que lo usan
+  onePerCustomer Boolean  @default(false)
+
+  startsAt  DateTime?
+  expiresAt DateTime?
+  isActive  Boolean   @default(true)
+
+  orders    Order[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// -------------------------------------------------------------
+//  Reseñas y favoritos
+// -------------------------------------------------------------
+
+/// Reseña de un producto. Solo la puede escribir quien recibió el producto
+/// (pedido ENTREGADO) y se publica tras la aprobación de un admin.
+model Review {
+  id        String       @id @default(cuid())
+  productId String
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int // 1 a 5
+  title     String?      @db.VarChar(120)
+  comment   String       @db.Text
+  status    ReviewStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([productId, userId]) // Una reseña por cliente y producto
+  @@index([productId, status])
+  @@index([status])
+}
+
+/// Producto guardado en la lista de favoritos de un cliente.
+model WishlistItem {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, productId])
   @@index([productId])
 }
 
@@ -279,6 +372,9 @@ model SiteConfig {
   // Comercial
   freeShippingThreshold Decimal? @db.Decimal(12, 2)
   flatShippingFee       Decimal  @default(0) @db.Decimal(12, 2)
+
+  /// Correo que recibe las alertas de stock bajo (vacío = contactEmail)
+  alertEmail String?
 
   updatedAt DateTime @updatedAt
 }

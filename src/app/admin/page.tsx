@@ -4,30 +4,32 @@ import { OrderStatusBadge } from "@/components/ui/order-status-badge";
 import { formatDate, formatPrice } from "@/lib/utils";
 
 export default async function AdminDashboardPage() {
-  const [productCount, lowStock, pendingOrders, revenue, recentOrders] = await Promise.all([
+  const [productCount, lowStock, pendingOrders, revenue, pendingReviews, recentOrders] = await Promise.all([
     prisma.product.count({ where: { isActive: true } }),
-    prisma.product.count({ where: { isActive: true, stock: { lte: 5 } } }),
+    prisma.product.count({ where: { isActive: true, stock: { lte: prisma.product.fields.lowStockThreshold } } }),
     prisma.order.count({ where: { status: { in: ["PAID", "PROCESSING"] } } }),
     prisma.order.aggregate({ _sum: { total: true }, where: { paymentStatus: "APPROVED" } }),
+    prisma.review.count({ where: { status: "PENDING" } }),
     prisma.order.findMany({ take: 5, orderBy: { createdAt: "desc" }, include: { user: { select: { email: true } } } }),
   ]);
 
   const stats = [
-    { label: "Ventas aprobadas", value: formatPrice(Number(revenue._sum.total ?? 0)) },
-    { label: "Pedidos por despachar", value: pendingOrders },
-    { label: "Productos activos", value: productCount },
-    { label: "Stock bajo (≤ 5)", value: lowStock },
+    { label: "Ventas aprobadas", value: formatPrice(Number(revenue._sum.total ?? 0)), href: "/admin/pedidos" },
+    { label: "Pedidos por despachar", value: pendingOrders, href: "/admin/pedidos" },
+    { label: "Productos activos", value: productCount, href: "/admin/productos" },
+    { label: "Stock bajo", value: lowStock, href: "/admin/productos?stock=low" },
+    { label: "Reseñas por moderar", value: pendingReviews, href: "/admin/resenas" },
   ];
 
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-bold">Resumen</h1>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {stats.map((s) => (
-          <div key={s.label} className="card p-5">
+          <Link key={s.label} href={s.href} className="card p-5 transition hover:shadow-md">
             <p className="text-sm text-slate-500">{s.label}</p>
             <p className="mt-1 text-2xl font-bold">{s.value}</p>
-          </div>
+          </Link>
         ))}
       </div>
 

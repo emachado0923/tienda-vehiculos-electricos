@@ -20,6 +20,7 @@ export type ProductFormValues = {
   price: number;
   compareAtPrice: number | null;
   stock: number;
+  lowStockThreshold: number;
   categoryId: string;
   brand: string;
   isActive: boolean;
@@ -180,6 +181,7 @@ export function ProductForm({ categories, initial }: Props) {
           <FormField label="Precio (COP)" name="price" type="number" step="0.01" min="0" required defaultValue={initial?.price} errors={errors.price} />
           <FormField label="Precio anterior (opcional)" name="compareAtPrice" type="number" step="0.01" min="0" defaultValue={initial?.compareAtPrice ?? ""} errors={errors.compareAtPrice} hint="Se muestra tachado como descuento" />
           <FormField label="Stock" name="stock" type="number" min="0" step="1" required defaultValue={initial?.stock ?? 0} errors={errors.stock} />
+          <FormField label="Stock mínimo" name="lowStockThreshold" type="number" min="0" step="1" defaultValue={initial?.lowStockThreshold ?? 5} errors={errors.lowStockThreshold} hint="Al llegar a este valor te avisamos por correo" />
         </Section>
 
         {state.message && (

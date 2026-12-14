@@ -7,14 +7,19 @@ import { formatPrice } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Productos" };
 
-type PageProps = { searchParams: Promise<{ q?: string; saved?: string }> };
+type PageProps = { searchParams: Promise<{ q?: string; saved?: string; stock?: string }> };
 
 /** Listado de inventario con búsqueda por título o SKU. */
 export default async function AdminProductsPage({ searchParams }: PageProps) {
-  const { q, saved } = await searchParams;
+  const { q, saved, stock } = await searchParams;
+  const lowOnly = stock === "low";
 
   const products = await prisma.product.findMany({
-    where: q ? { OR: [{ title: { contains: q } }, { sku: { contains: q } }] } : undefined,
+    where: {
+      ...(q ? { OR: [{ title: { contains: q } }, { sku: { contains: q } }] } : {}),
+      // Compara columna contra columna: stock <= stock mínimo de cada producto
+      ...(lowOnly ? { stock: { lte: prisma.product.fields.lowStockThreshold } } : {}),
+    },
     orderBy: { updatedAt: "desc" },
     include: {
       category: { select: { name: true } },
@@ -28,7 +33,14 @@ export default async function AdminProductsPage({ searchParams }: PageProps) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">Productos</h1>
         <div className="flex gap-2">
+          <Link
+            href={lowOnly ? "/admin/productos" : "/admin/productos?stock=low"}
+            className={lowOnly ? "btn-primary" : "btn-secondary"}
+          >
+            {lowOnly ? "✕ Stock bajo" : "Stock bajo"}
+          </Link>
           <form>
+            {lowOnly && <input type="hidden" name="stock" value="low" />}
             <input name="q" defaultValue={q} placeholder="Buscar título o SKU" className="input" />
           </form>
           <Link href="/admin/productos/nuevo" className="btn-primary">+ Nuevo producto</Link>
@@ -64,7 +76,7 @@ export default async function AdminProductsPage({ searchParams }: PageProps) {
                 <td className="px-4 py-3 font-mono text-xs">{p.sku}</td>
                 <td className="px-4 py-3">{p.category.name}</td>
                 <td className="px-4 py-3">{formatPrice(Number(p.price))}</td>
-                <td className={`px-4 py-3 font-semibold ${p.stock <= 5 ? "text-rose-600" : ""}`}>{p.stock}</td>
+                <td className={`px-4 py-3 font-semibold ${p.stock <= p.lowStockThreshold ? "text-rose-600" : ""}`}>{p.stock}</td>
                 <td className="px-4 py-3">
                   <form action={toggleProductActiveAction}>
                     <input type="hidden" name="id" value={p.id} />

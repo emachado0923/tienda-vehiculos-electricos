@@ -326,9 +326,39 @@ docker run -p 8080:8080 \
   -e AUTH_SECRET="un-secreto-largo" -e AUTH_TRUST_HOST=true emc-positive
 ```
 
-## 10. Próximos pasos sugeridos
+## 10. Marketing, fidelización e inventario
+
+Migración: `prisma/migrations/20261214120000_coupons_reviews_wishlist` (solo agrega columnas con valor por defecto y tablas nuevas; se aplica sola al desplegar con `migrate deploy`).
+
+### Cupones de descuento — `/admin/cupones`
+- Porcentaje (con tope opcional) o monto fijo en COP; compra mínima, vigencia (desde/hasta, hora Colombia), usos totales y "un uso por cliente".
+- El cliente lo aplica en el checkout (`previewCouponAction`); el servidor lo **revalida y reserva un uso dentro de la transacción del pedido** (`updateMany` condicionado, sin sobrepasar `maxUses` con compras simultáneas).
+- El descuento aplica al subtotal de productos, no al envío. El envío gratis se evalúa sobre el subtotal antes del descuento.
+- `Order` guarda `discount` y `couponCode` como copia histórica. Al cancelar un pedido (admin o cron de abandonados) se libera el uso.
+- Un cupón ya usado no se borra: se desactiva.
+
+### Reseñas — `/admin/resenas`
+- Solo clientes con un pedido **ENTREGADO** que incluya el producto (compra verificada). Una reseña por cliente y producto; editarla la devuelve a moderación.
+- Solo las aprobadas se publican. `Product.ratingAvg` / `reviewCount` se recalculan al moderar y se muestran en tarjetas, ficha y datos estructurados.
+
+### Favoritos — `/cuenta/favoritos`
+- Botón "Guardar en favoritos" en la ficha (optimista); los visitantes van al login y regresan al producto.
+
+### Alertas de stock bajo
+- Cada producto tiene **Stock mínimo** (por defecto 5). Cuando una venta lo hace cruzar ese umbral se envía un correo a *Configuración → Alertas de inventario* (o al correo de contacto, o a todos los admins).
+- `/admin/productos?stock=low` lista los productos en o bajo su mínimo; el resumen del admin enlaza ahí.
+
+### SEO técnico
+- `/sitemap.xml` (dinámico: productos activos con imágenes, categorías y páginas públicas) y `/robots.txt` (excluye admin, cuenta, checkout, carrito y API).
+- `metadataBase` desde `APP_URL` (**debe ser `https://emc-positive.com` en producción**), Open Graph/Twitter y canonical por producto.
+- JSON-LD: `Product` (precio, disponibilidad, calificación, reseñas) + `BreadcrumbList` en la ficha; `Organization` + `WebSite` (buscador interno) en la portada.
+- Catálogo: categorías y líneas indexables con canonical; búsquedas y combinaciones de filtros con `noindex, follow`.
+- Tras desplegar: registrar el sitemap en Google Search Console y validar una ficha en https://search.google.com/test/rich-results.
+
+## 11. Próximos pasos sugeridos
 
 - Reembolsos desde el admin (API de Wompi) y más métodos de pago (Stripe / PayPal).
 - Recuperación de contraseña por correo ("¿Olvidaste tu contraseña?").
 - Cálculo de envío por ciudad e IVA.
 - Tests automatizados (Vitest + Playwright) en CI.
+- Aviso al cliente cuando un producto de sus favoritos vuelve a tener stock.

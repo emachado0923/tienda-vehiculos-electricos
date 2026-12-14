@@ -26,6 +26,8 @@ export const productSchema = z.object({
   price: z.coerce.number().positive("El precio debe ser mayor a 0"),
   compareAtPrice: z.preprocess(emptyToUndefined, z.coerce.number().positive().optional()),
   stock: z.coerce.number().int().min(0, "El stock no puede ser negativo"),
+  /** Al llegar a este stock se alerta al admin por correo. */
+  lowStockThreshold: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(100000).default(5)),
   categoryId: z.string().min(1, "Selecciona una categoría"),
   brand: z.preprocess(emptyToUndefined, z.string().max(100).optional()),
   isActive: z.boolean().default(true),
@@ -86,6 +88,7 @@ export function productFormDataToObject(formData: FormData) {
     price: formData.get("price"),
     compareAtPrice: formData.get("compareAtPrice"),
     stock: formData.get("stock"),
+    lowStockThreshold: formData.get("lowStockThreshold"),
     categoryId: formData.get("categoryId"),
     brand: formData.get("brand"),
     // Los checkbox solo se envían cuando están marcados
