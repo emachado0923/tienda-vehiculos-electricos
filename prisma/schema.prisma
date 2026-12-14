@@ -89,6 +89,7 @@ enum PaymentMethod {
   PSE
   PAYPAL
   STRIPE
+  MERCADOPAGO // Checkout Pro: saldo Mercado Pago u otro medio (si es tarjeta/PSE se guarda CARD/PSE)
 }
 
 // -------------------------------------------------------------

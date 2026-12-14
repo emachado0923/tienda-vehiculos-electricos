@@ -19,6 +19,9 @@ export default async function AdminOrderPage({ params }: PageProps) {
     <div className="space-y-6">
       <Link href="/admin/pedidos" className="text-sm text-brand-700 hover:underline">← Volver a pedidos</Link>
       <p className="text-sm text-slate-500">Cliente: {order.user.name} ({order.user.email})</p>
+      {order.notes && (
+        <p className="whitespace-pre-line rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="alert">{order.notes}</p>
+      )}
 
       {/* Actualización de estado de envío */}
       <form action={updateOrderStatusAction} className="card grid gap-4 p-5 sm:grid-cols-4 sm:items-end">

@@ -13,13 +13,15 @@ type SavedAddress = Omit<Address, "createdAt" | "userId">;
 type Props = {
   savedAddresses: SavedAddress[];
   shipping: { flatFee: number; freeThreshold: number | null };
+  /** "mercadopago" = pago real en Checkout Pro; "mock" = demostración */
+  gateway: "mercadopago" | "mock";
 };
 
 const EMPTY_ADDRESS = {
   fullName: "", phone: "", line1: "", line2: "", city: "", state: "", postalCode: "", country: "CO",
 };
 
-export function CheckoutForm({ savedAddresses, shipping }: Props) {
+export function CheckoutForm({ savedAddresses, shipping, gateway }: Props) {
   const router = useRouter();
   const { items, subtotal, clear, ready } = useCart();
   const [isPending, startTransition] = useTransition();
@@ -85,6 +87,10 @@ export function CheckoutForm({ savedAddresses, shipping }: Props) {
         return;
       }
       clear();
+      if (result.redirectUrl) {
+        window.location.assign(result.redirectUrl); // Checkout Pro de Mercado Pago
+        return;
+      }
       router.push(`/checkout/exito?pedido=${result.orderNumber}`);
     });
   }
@@ -145,11 +151,21 @@ export function CheckoutForm({ savedAddresses, shipping }: Props) {
         {/* 2. Método de pago */}
         <section className="card p-6">
           <h2 className="mb-1 text-lg font-semibold">2. Método de pago</h2>
-          <p className="mb-4 text-xs text-amber-700">
-            Estamos integrando nuestra pasarela de pagos. Por ahora puedes realizar tu pedido y coordinar el pago con nuestro equipo.
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
+          {gateway === "mercadopago" ? (
+            <div className="flex items-start gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
+              <span className="text-2xl" aria-hidden>🔒</span>
+              <p>
+                Al confirmar te llevaremos al <b>pago seguro de Mercado Pago</b>, donde puedes pagar con tarjeta de
+                crédito (hasta 36 cuotas), tarjeta débito, PSE o tu saldo de Mercado Pago. No almacenamos los datos de tu tarjeta.
+              </p>
+            </div>
+          ) : (
+            <p className="mb-4 text-xs text-amber-700">
+              Modo demostración: no se realiza ningún cobro real.
+            </p>
+          )}
+          <div className={gateway === "mercadopago" ? "hidden" : "grid gap-3 sm:grid-cols-2"}>
+            {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).filter((m) => m !== "MERCADOPAGO").map((m) => (
               <label key={m} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3 has-checked:border-brand-500 has-checked:bg-brand-50">
                 <input type="radio" name="payment" checked={paymentMethod === m} onChange={() => setPaymentMethod(m)} className="accent-brand-600" />
                 <span className="text-sm font-medium">{PAYMENT_METHOD_LABELS[m]}</span>
@@ -225,7 +241,7 @@ export function CheckoutForm({ savedAddresses, shipping }: Props) {
         </div>
         {error && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
         <button type="submit" disabled={isPending || !ready} className="btn-primary w-full">
-          {isPending ? "Procesando…" : "Confirmar pedido"}
+          {isPending ? "Procesando…" : gateway === "mercadopago" ? "Continuar al pago" : "Confirmar pedido"}
         </button>
       </aside>
     </form>

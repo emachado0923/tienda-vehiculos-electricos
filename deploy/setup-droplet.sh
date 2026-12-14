@@ -74,10 +74,10 @@ MYSQL_DATABASE=tienda
 MYSQL_USER=tienda
 MYSQL_PASSWORD=<CAMBIAR_MYSQL_PASSWORD>
 
-# ── Wompi (dejar vacío si no se usa aún) ──────────
-WOMPI_PUBLIC_KEY=
-WOMPI_INTEGRITY_SECRET=
-WOMPI_EVENTS_SECRET=
+# ── Mercado Pago (vacío = pago simulado) ──────────
+MP_ACCESS_TOKEN=
+MP_WEBHOOK_SECRET=
+# Generar con: openssl rand -base64 32  (ver crontab en el README §5)
 CRON_SECRET=
 
 # ── Email SMTP (opcional) ─────────────────────────

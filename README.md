@@ -184,24 +184,52 @@ curl "http://localhost:3000/api/products?connector=TYPE2,CCS2&power=7.4-22&sort=
 
 ## 5. Pagos
 
-### Wompi (tarjeta, PSE, Nequi)
+### Mercado Pago (Checkout Pro)
 
-Con `WOMPI_PUBLIC_KEY` y `WOMPI_INTEGRITY_SECRET` definidos, el checkout redirige al Web Checkout de
-Wompi (`src/lib/payments/wompi.ts`); el estado del pago se confirma por **webhook**
-(`/api/webhooks/wompi`, validado con `WOMPI_EVENTS_SECRET`) y, como respaldo, consultando a Wompi
-al volver a la tienda. Sin llaves se usa `src/lib/payments/mock-gateway.ts` (modo demostración;
-los montos terminados en `13` se rechazan).
+Con `MP_ACCESS_TOKEN` definido, el checkout crea el pedido (pendiente, stock reservado) y redirige al
+pago alojado de Mercado Pago (`src/lib/payments/mercadopago.ts`): tarjeta de crédito/débito, PSE y saldo en cuenta.
+Efectivo (Efecty) está excluido porque puede pagarse cuando la reserva ya venció. Sin token se usa
+`src/lib/payments/mock-gateway.ts` (modo demostración, que **aprueba los pedidos sin cobrar**).
 
-- **Sandbox:** llaves `pub_test_…`. Wompi rechaza (403) `redirect-url` a localhost, por eso en local se omite
-  y el pedido se confirma al abrirlo en `/cuenta`. Tarjeta de prueba: `4242 4242 4242 4242`.
-- **Producción:** llaves `pub_prod_…` (las entrega Wompi al activar la cuenta) y registrar
-  `https://<tu-dominio>/api/webhooks/wompi` en Wompi → Desarrolladores → URL de eventos.
+El estado del pago **siempre se lee de la API de Mercado Pago** (nunca del navegador ni del cuerpo del
+webhook), y se valida que el monto coincida con el total del pedido. Se sincroniza desde:
+
+1. **Webhook** `POST /api/webhooks/mercadopago`, con firma `x-signature` validada con `MP_WEBHOOK_SECRET`.
+2. **Página de retorno** `/checkout/exito`, por si el webhook aún no llegó.
+3. **Detalle del pedido** en "Mis pedidos", que además tiene el botón *Pagar con Mercado Pago* para reintentar.
+4. **Cron de abandonados**, que consulta antes de cancelar.
+
+Se cobra un único ítem por el total del pedido (incluye cupón y envío). El enlace de pago vence cuando
+termina la reserva de stock (`ORDER_HOLD_HOURS`). Si aun así entra un pago para un pedido ya cancelado,
+se registra como aprobado con una nota visible en el admin para reembolsarlo o reactivarlo.
+
+**Configuración**
+
+1. En https://www.mercadopago.com.co/developers/panel/app crea una aplicación (*Pagos online → Checkout Pro*).
+2. **Pruebas:** usa el *Access Token de prueba* de la aplicación y crea cuentas de prueba (vendedor y comprador)
+   en *Cuentas de prueba*. Paga con el usuario comprador de prueba y las
+   [tarjetas de prueba](https://www.mercadopago.com.co/developers/es/docs/checkout-pro/additional-content/your-integrations/test/cards).
+   El titular `APRO` aprueba y `OTHE` rechaza.
+3. **Webhook:** en *Webhooks → Configurar notificaciones* registra
+   `https://emc-positive.com/api/webhooks/mercadopago`, marca el evento **Pagos** y copia la
+   *clave secreta* a `MP_WEBHOOK_SECRET` (hay una para pruebas y otra para producción).
+4. **Producción:** activa las credenciales de producción y usa su Access Token (`APP_USR-…`).
+5. En el droplet (`/opt/tienda-emc/.env`) define `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `CRON_SECRET` y
+   `APP_URL=https://emc-positive.com`, y reinicia: `docker compose up -d --no-deps app`.
+
+En local (`http://localhost`) Mercado Pago no acepta `notification_url` ni `auto_return`: el pago se
+confirma al volver a la tienda o al abrir el pedido en "Mis pedidos".
 
 ### Pedidos abandonados
 
 Un pedido sin pagar retiene su stock `ORDER_HOLD_HOURS` (2 h, `src/lib/services/orders.ts`). El endpoint
-`POST /api/cron/expire-orders` (header `Authorization: Bearer $CRON_SECRET`) verifica el pago con Wompi,
-cancela los que siguen sin pagar y devuelve el stock. Prográmalo cada 30 min con Cloud Scheduler (ver §9.2).
+`POST /api/cron/expire-orders` (header `Authorization: Bearer $CRON_SECRET`) consulta a Mercado Pago,
+cancela los que siguen sin pagar, devuelve el stock y libera los cupones. En el droplet, prográmalo
+cada 15 minutos con `crontab -e`:
+
+```cron
+*/15 * * * * curl -fsS -X POST -H "Authorization: Bearer <CRON_SECRET>" https://emc-positive.com/api/cron/expire-orders >/dev/null
+```
 
 ## 6. Imágenes de productos
 
@@ -357,7 +385,7 @@ Migración: `prisma/migrations/20261214120000_coupons_reviews_wishlist` (solo ag
 
 ## 11. Próximos pasos sugeridos
 
-- Reembolsos desde el admin (API de Wompi) y más métodos de pago (Stripe / PayPal).
+- Reembolsos desde el admin (API de reembolsos de Mercado Pago).
 - Recuperación de contraseña por correo ("¿Olvidaste tu contraseña?").
 - Cálculo de envío por ciudad e IVA.
 - Tests automatizados (Vitest + Playwright) en CI.

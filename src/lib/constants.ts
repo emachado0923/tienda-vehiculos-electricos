@@ -63,6 +63,7 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   PSE: "PSE (débito bancario)",
   PAYPAL: "PayPal",
   STRIPE: "Stripe",
+  MERCADOPAGO: "Mercado Pago",
 };
 
 /** Rangos de potencia para el filtro del catálogo (kW). */

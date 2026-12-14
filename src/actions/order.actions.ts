@@ -1,16 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { sendEmail } from "@/lib/email/mailer";
 import { NOTIFIABLE_STATUSES, orderConfirmationEmail, orderStatusEmail } from "@/lib/email/templates";
-import { OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
+import { OrderStatus, PaymentMethod, PaymentStatus, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireUser } from "@/lib/auth-guards";
 import { getSiteConfig } from "@/lib/queries/site-config";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
 import { processMockPayment } from "@/lib/payments/mock-gateway";
+import { createPreference, isMercadoPagoEnabled } from "@/lib/payments/mercadopago";
+import { ORDER_HOLD_HOURS } from "@/lib/services/orders";
+import { syncPendingPayment } from "@/lib/services/payments";
 import { claimCouponUse, computeDiscount, CouponError, findValidCoupon, releaseCouponUse } from "@/lib/services/coupons";
 import { notifyLowStock } from "@/lib/services/stock-alerts";
 
@@ -25,8 +29,8 @@ class CheckoutError extends Error {}
  *  1. Valida el input (nunca confiamos en precios enviados por el cliente).
  *  2. En una transacción: relee precios/stock de BD, valida y reserva el cupón,
  *     descuenta stock y crea el pedido.
- *  3. Con Wompi configurado, devuelve la URL de pago (el estado lo confirma el webhook);
- *     si no, procesa el pago simulado y actualiza el estado.
+ *  3. Con Mercado Pago configurado, devuelve la URL de pago (el estado lo
+ *     confirma el webhook); si no, procesa el pago simulado y actualiza el estado.
  */
 export async function placeOrderAction(input: CheckoutInput): Promise<PlaceOrderResult> {
   const user = await requireUser();
@@ -35,8 +39,11 @@ export async function placeOrderAction(input: CheckoutInput): Promise<PlaceOrder
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
-  const { items, address, paymentMethod, saveAddress, couponCode } = parsed.data;
+  const { items, address, saveAddress, couponCode } = parsed.data;
   const config = await getSiteConfig();
+  const mercadoPago = isMercadoPagoEnabled();
+  // Con Mercado Pago el cliente elige el medio allá; se ajusta al aprobarse el pago
+  const paymentMethod = mercadoPago ? PaymentMethod.MERCADOPAGO : parsed.data.paymentMethod;
 
   let order;
   try {
@@ -110,7 +117,26 @@ export async function placeOrderAction(input: CheckoutInput): Promise<PlaceOrder
     return { ok: false, message: "No se pudo crear el pedido. Intenta de nuevo." };
   }
 
-  // Pago simulado (modo demostración — integración con Mercado Pago próximamente)
+  after(() => notifyLowStock(items));
+
+  // Pasarela real: el cliente paga en Mercado Pago y el webhook marca el pedido como pagado.
+  // El correo de confirmación se envía al aprobarse el pago (applyApprovedPayment).
+  if (mercadoPago) {
+    try {
+      const redirectUrl = await createOrderPaymentUrl(order.id);
+      revalidatePath("/admin/pedidos");
+      return { ok: true, orderId: order.id, orderNumber: order.number, redirectUrl };
+    } catch (error) {
+      console.error(error);
+      // El pedido existe con el stock reservado: el cliente puede reintentar desde su cuenta
+      return {
+        ok: false,
+        message: `Creamos tu pedido #${order.number}, pero no pudimos conectar con Mercado Pago. Intenta pagarlo desde "Mis pedidos" en unos minutos.`,
+      };
+    }
+  }
+
+  // Pago simulado (modo demostración, sin MP_ACCESS_TOKEN)
   const payment = await processMockPayment({
     amount: Number(order.total),
     method: paymentMethod,
@@ -130,11 +156,56 @@ export async function placeOrderAction(input: CheckoutInput): Promise<PlaceOrder
     const to = user.email;
     after(() => sendEmail(orderConfirmationEmail(to, finalOrder)));
   }
-  after(() => notifyLowStock(items));
 
   revalidatePath("/cuenta");
   revalidatePath("/admin/pedidos");
   return { ok: true, orderId: order.id, orderNumber: order.number };
+}
+
+/** URL de Checkout Pro para un pedido (nueva preferencia en cada intento). */
+async function createOrderPaymentUrl(orderId: string): Promise<string> {
+  const order = await prisma.order.findUniqueOrThrow({
+    where: { id: orderId },
+    include: { items: true, user: { select: { email: true, name: true } } },
+  });
+  return createPreference({
+    orderId: order.id,
+    orderNumber: order.number,
+    total: Number(order.total),
+    description: order.items.map((i) => `${i.quantity} × ${i.title}`).join(", "),
+    payer: { email: order.user.email, name: order.user.name ?? undefined },
+    baseUrl: (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, ""),
+    // El enlace vence cuando el cron libera el stock del pedido
+    expiresInHours: Math.max(
+      0.25,
+      ORDER_HOLD_HOURS - (Date.now() - order.createdAt.getTime()) / 3_600_000,
+    ),
+  });
+}
+
+/**
+ * Cliente: reintenta el pago de un pedido pendiente (pago rechazado, ventana
+ * cerrada…). Antes verifica con Mercado Pago que no se haya pagado ya.
+ */
+export async function payOrderAction(formData: FormData) {
+  const user = await requireUser();
+  const orderId = String(formData.get("orderId") ?? "");
+  if (!isMercadoPagoEnabled()) redirect(`/cuenta/pedidos/${orderId}`);
+
+  await syncPendingPayment(orderId);
+  const order = await prisma.order.findFirst({ where: { id: orderId, userId: user.id } });
+  if (!order || order.status !== OrderStatus.PENDING || order.paymentStatus === PaymentStatus.APPROVED) {
+    redirect(`/cuenta/pedidos/${orderId}`);
+  }
+
+  let url: string;
+  try {
+    url = await createOrderPaymentUrl(order.id);
+  } catch (error) {
+    console.error(error);
+    redirect(`/cuenta/pedidos/${orderId}?pago=error`);
+  }
+  redirect(url);
 }
 
 const previewCouponSchema = z.object({
