@@ -11,6 +11,8 @@ import { LogoMark } from "@/components/brand/logo";
 import { ReviewForm } from "@/components/product/review-form";
 import { StarRating } from "@/components/product/star-rating";
 import { WishlistButton } from "@/components/product/wishlist-button";
+import { WhatsAppIcon, WhatsAppLink } from "@/components/whatsapp/whatsapp";
+import { getSiteConfig } from "@/lib/queries/site-config";
 import { CONNECTOR_LABELS, INVERTER_LABELS, PANEL_LABELS } from "@/lib/constants";
 import { absoluteUrl, jsonLd, SITE_URL } from "@/lib/seo";
 import { formatDate, formatPrice } from "@/lib/utils";
@@ -43,6 +45,8 @@ export default async function ProductPage({ params }: PageProps) {
   if (!product) notFound();
 
   const session = await auth();
+  // Número de WhatsApp de la tienda (consulta ya cacheada por el layout)
+  const config = await getSiteConfig();
   const userId = session?.user?.id;
   const [reviews, myReview, canReview, wishlisted] = await Promise.all([
     prisma.review.findMany({
@@ -198,6 +202,15 @@ export default async function ProductPage({ params }: PageProps) {
             isLoggedIn={!!userId}
             className="mt-3"
           />
+          {/* Consulta directa por WhatsApp con el producto ya mencionado */}
+          <WhatsAppLink
+            phone={config.whatsapp}
+            text={`Hola, quiero información sobre "${product.title}" (SKU ${product.sku}): ${productUrl}`}
+            className="mt-3 flex max-w-md items-center justify-center gap-2 rounded-lg border border-[#25D366] px-4 py-2.5 text-sm font-semibold text-[#128C7E] transition hover:bg-[#25D366]/10"
+          >
+            <WhatsAppIcon className="h-5 w-5" />
+            Preguntar por WhatsApp
+          </WhatsAppLink>
 
           <section className="mt-10">
             <h2 className="mb-3 text-lg font-semibold">Especificaciones técnicas</h2>

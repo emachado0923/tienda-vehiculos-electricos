@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getSiteConfig } from "@/lib/queries/site-config";
+import { WhatsAppLink } from "@/components/whatsapp/whatsapp";
 
 export const metadata: Metadata = {
   title: "Política de Reembolsos y Devoluciones",
@@ -96,7 +97,16 @@ export default async function PoliticasReembolsoPage() {
           <ul className="list-none space-y-1">
             <li>✉ Correo: <a href={`mailto:${contactEmail}`} className="text-brand-600 hover:underline">{contactEmail}</a></li>
             {whatsapp && (
-              <li>💬 WhatsApp: <span className="font-medium">{whatsapp}</span></li>
+              <li>
+                💬 WhatsApp:{" "}
+                <WhatsAppLink
+                  phone={whatsapp}
+                  text="Hola, quiero solicitar una devolución. Mi número de pedido es: "
+                  className="font-medium text-brand-600 hover:underline"
+                >
+                  {whatsapp}
+                </WhatsAppLink>
+              </li>
             )}
           </ul>
           <p className="mt-2 text-sm text-slate-500">

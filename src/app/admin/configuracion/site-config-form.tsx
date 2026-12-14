@@ -30,7 +30,7 @@ const SECTIONS: { title: string; fields: { name: string; label: string; type?: s
     fields: [
       { name: "contactEmail", label: "Correo", type: "email" },
       { name: "contactPhone", label: "Teléfono" },
-      { name: "whatsapp", label: "WhatsApp" },
+      { name: "whatsapp", label: "WhatsApp (con indicativo, ej. +57 300 123 4567)" },
       { name: "address", label: "Dirección física" },
     ],
   },
