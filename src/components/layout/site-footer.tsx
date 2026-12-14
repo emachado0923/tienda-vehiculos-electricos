@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { SiteConfig } from "@prisma/client";
 import { Logo } from "@/components/brand/logo";
+import { WhatsAppIcon, WhatsAppLink } from "@/components/whatsapp/whatsapp";
 
 /** Íconos de marca (viewBox 24x24, relleno con currentColor). */
 const SOCIAL_ICONS: Record<string, string> = {
@@ -51,7 +52,14 @@ export function SiteFooter({ config }: { config: SiteConfig }) {
           <ul className="mt-3 space-y-2 text-sm">
             {config.contactEmail && <li>✉ {config.contactEmail}</li>}
             {config.contactPhone && <li>☎ {config.contactPhone}</li>}
-            {config.whatsapp && <li>WhatsApp: {config.whatsapp}</li>}
+            {config.whatsapp && (
+              <li>
+                <WhatsAppLink phone={config.whatsapp} className="inline-flex items-center gap-1.5 hover:text-white">
+                  <WhatsAppIcon className="h-4 w-4 text-[#25D366]" />
+                  WhatsApp: {config.whatsapp}
+                </WhatsAppLink>
+              </li>
+            )}
             {config.address && <li>{config.address}</li>}
           </ul>
         </div>

@@ -28,3 +28,17 @@ export function slugify(text: string) {
 export function formatDate(date: Date) {
   return new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(date);
 }
+
+/**
+ * Construye el enlace de chat directo de WhatsApp (https://wa.me/<número>).
+ * Acepta el número tal como se escribe en el admin ("+57 302 216 7733",
+ * "302-216-7733"...): se dejan solo dígitos y, si es un celular colombiano
+ * de 10 dígitos sin indicativo, se antepone el 57.
+ * `text` precarga un mensaje en el chat. Devuelve null si el número no es válido.
+ */
+export function whatsappUrl(phone: string | null | undefined, text?: string) {
+  let digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length === 10 && digits.startsWith("3")) digits = `57${digits}`;
+  if (digits.length < 8 || digits.length > 15) return null;
+  return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}
